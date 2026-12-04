@@ -805,7 +805,7 @@ public class SubversionSCM extends SCM {
             // for backwards compatibility if there's only a single modulelocation, we also set
             // SVN_REVISION and SVN_URL without '_n'
             String url = svnLocations[0].getURL();
-            Long rev = revisions.get(url);
+            Long rev = findRevision(revisions, url);
             if(rev!=null) {
                 env.put("SVN_REVISION",rev.toString());
                 env.put("SVN_URL",url);
@@ -818,7 +818,7 @@ public class SubversionSCM extends SCM {
         Long maxRev = 0L;
         for(int i=0;i<svnLocations.length;i++) {
             String url = svnLocations[i].getURL();
-            Long rev = revisions.get(url);
+            Long rev = findRevision(revisions, url);
             if(rev!=null) {
                 env.put("SVN_REVISION_"+(i+1),rev.toString());
                 env.put("SVN_URL_"+(i+1),url);
@@ -835,6 +835,23 @@ public class SubversionSCM extends SCM {
             env.put("SVN_REVISION_MAX",maxRev.toString());
             env.put("SVN_URL_MAX",svnLocations[maxRevIndex].getURL());
         }
+    }
+
+    /**
+     * Looks up the revision recorded for a module URL. Revisions are keyed by
+     * {@link SVNURL#toDecodedString()}, while the configured module URL may be
+     * URL-encoded (e.g. {@code %20} for a space), so fall back to the decoded form.
+     */
+    private static Long findRevision(Map<String, Long> revisions, String url) {
+        Long rev = revisions.get(url);
+        if (rev == null && url != null) {
+            try {
+                rev = revisions.get(SVNURL.parseURIEncoded(url).toDecodedString());
+            } catch (SVNException e) {
+                // not a parseable URL; nothing else to try
+            }
+        }
+        return rev;
     }
 
     /**
