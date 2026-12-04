@@ -83,6 +83,34 @@ class SubversionSCMUnitTest {
     }
 
     @Test
+    void shouldSetEnvironmentVariablesWhenModuleUrlIsUrlEncoded() {
+        // GIVEN a module location whose URL is URL-encoded (%20 for a space).
+        // The checkout records its revision under the decoded URL
+        // (SVNURL#toDecodedString), so the lookup has to decode as well.
+        // https://github.com/jenkinsci/subversion-plugin/issues/1608
+        SubversionSCM scm = new SubversionSCM("http://127.0.0.1"); // whatever
+
+        String encoded = "https://svn.example.com/repo/my%20project/trunk";
+        ModuleLocation[] locations = new ModuleLocation[]{
+            moduleFactory(encoded, "")
+        };
+
+        Map<String, Long> revisions = new HashMap<>();
+        revisions.put("https://svn.example.com/repo/my project/trunk", 4711L);
+
+        // WHEN envVars are build
+        Map<String, String> envVars = new HashMap<>();
+        scm.envSetup(revisions, locations, envVars);
+
+        // THEN: the vars are set, with the URL as configured
+        assertThat(envVars.get("SVN_URL"), is(encoded));
+        assertThat(envVars.get("SVN_REVISION"), is("4711"));
+        assertThat(envVars.get("SVN_URL_1"), is(encoded));
+        assertThat(envVars.get("SVN_REVISION_1"), is("4711"));
+        assertThat(envVars.get("SVN_REVISION_MAX"), is("4711"));
+    }
+
+    @Test
     void shouldSetEnvironmentVariablesWithMultipleSvnModules() throws IOException {
         // GIVEN an scm with a 2 module locations
         SubversionSCM scm = new SubversionSCM("http://127.0.0.1"); // whatever
